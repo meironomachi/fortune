@@ -395,6 +395,12 @@ export function shinsal(pillars, dayIdx) {
   return { list: uniq, kong };
 }
 
+/** 지지 하나를 본기(대표 지장간)로 봤을 때의 십신 */
+export const zhiTenGod = (dm, z) => TEN_KO[tenGod(dm, HIDDEN[z][HIDDEN[z].length - 1])];
+
+/** 그 일간에게 천을귀인이 되는 지지 둘 */
+export const tianyiOf = (dayGan) => GUI[dayGan].slice();
+
 // ------------------------------------------------------------------ 입력 → 순간
 const BASIS_KO = { clock: "시계 시각(표준시)", lmt: "경도 보정(지방 평균시)", true: "진태양시(경도+균시차)" };
 const ZI_KO = { midnight: "0시에 날 바뀜", "23": "23시에 날 바뀜(조자시 통일)" };

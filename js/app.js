@@ -1,6 +1,7 @@
 // 만세력 — 화면. 주소의 # 뒤로 네 쪽을 오간다.
-import * as S from "./core.js?v=1";
-import * as I from "./interpret.js?v=1";
+import * as S from "./core.js?v=2";
+import * as I from "./interpret.js?v=2";
+import * as J from "./ilji.js?v=1";
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -491,11 +492,187 @@ function viewCalendar(root) {
   doTerms();
 }
 
+// ------------------------------------------------------------------ 쪽 5: 일진 달력
+const MON_KO = ["1월","2월","3월","4월","5월","6월","7월","8월","9월","10월","11월","12월"];
+
+function viewIlji(root) {
+  const v = read().me || {};
+  const today = S.isoDate(S.kstToday());
+  const st = { y: Number(today.slice(0, 4)), m: Number(today.slice(5, 7)), sel: today };
+  try {
+    const sv = JSON.parse(localStorage.getItem("meiro-ilji") || "null");
+    if (sv && sv.y && sv.m) { st.y = sv.y; st.m = sv.m; st.sel = sv.sel || today; }
+  } catch {}
+
+  root.innerHTML = `
+    <div class="wrap">
+      <div class="card">
+        <h2>일진 달력</h2>
+        <p>내 사주 네 기둥과 그날 간지를 맞대어, 한 달을 하루씩 펼쳐 봐요. 지난 날은 돌아보고 앞날은 가볍게 참고하는 용도예요.</p>
+        <form class="ask" id="f" style="margin-top:16px">
+          ${askFields("", v)}
+          ${advFields("", v)}
+          <div class="btnrow"><button class="go" type="submit">달력 보기</button></div>
+        </form>
+      </div>
+      <div id="out"></div>
+    </div>`;
+
+  const form = $("#f", root);
+  const out = $("#out", root);
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const q = readForm(form);
+    if (!q.date) return;
+    write({ me: q });
+    drawIlji(out, q, st, today);
+  });
+  if (v.date) drawIlji(out, v, st, today);
+}
+
+function drawIlji(out, q, st, today) {
+  let chart;
+  try {
+    chart = S.buildChart(S.resolveInput(q), q.gender);
+  } catch (err) {
+    out.innerHTML = `<div class="sec"><div class="err">${esc(err.message)}</div></div>`;
+    return;
+  }
+  const yearOpts = Array.from({ length: 13 }, (_, i) => THIS_YEAR - 6 + i);
+  out.innerHTML = `
+    <div class="sec">
+      <h2>원국 <small>이 네 기둥과 맞대어 봐요</small></h2>
+      <div class="chips">${chart.pillars.filter(Boolean).map((p) => `<span class="chip${p.label === "일주" ? " on" : ""}">${p.label} ${p.ganzhi}</span>`).join("")}</div>
+      <p class="hint">일간은 ${chart.dayMaster.hanja}${chart.dayMaster.ko}(${chart.dayMaster.elementKo}) · 공망은 ${chart.kongmang.join("")}이에요. 다른 사주로 보려면 위 칸을 고치고 다시 누르세요.</p>
+    </div>
+
+    <div class="sec">
+      <h2>달 고르기</h2>
+      <div class="monthbar">
+        <button class="ghost" type="button" id="prev" aria-label="앞 달">‹</button>
+        <select id="sy" aria-label="해">${yearOpts.map((y) => `<option value="${y}">${y}년</option>`).join("")}</select>
+        <select id="sm" aria-label="달">${MON_KO.map((n, i) => `<option value="${i + 1}">${n}</option>`).join("")}</select>
+        <button class="ghost" type="button" id="next" aria-label="다음 달">›</button>
+        <button class="ghost" type="button" id="now">오늘로</button>
+      </div>
+    </div>
+
+    <div id="mon"></div>`;
+
+  const sy = $("#sy", out), sm = $("#sm", out);
+  const save = () => { try { localStorage.setItem("meiro-ilji", JSON.stringify(st)); } catch {} };
+  const draw = () => {
+    sy.value = String(st.y); sm.value = String(st.m);
+    drawIljiMonth($("#mon", out), chart, st, today, draw);
+    save();
+  };
+  const shift = (n) => {
+    const d = new Date(Date.UTC(st.y, st.m - 1 + n, 1));
+    st.y = d.getUTCFullYear(); st.m = d.getUTCMonth() + 1;
+    if (st.y < yearOpts[0] || st.y > yearOpts[yearOpts.length - 1]) { st.y = Number(today.slice(0, 4)); st.m = Number(today.slice(5, 7)); }
+    draw();
+  };
+  $("#prev", out).addEventListener("click", () => shift(-1));
+  $("#next", out).addEventListener("click", () => shift(1));
+  $("#now", out).addEventListener("click", () => { st.y = Number(today.slice(0, 4)); st.m = Number(today.slice(5, 7)); st.sel = today; draw(); });
+  sy.addEventListener("change", () => { st.y = Number(sy.value); draw(); });
+  sm.addEventListener("change", () => { st.m = Number(sm.value); draw(); });
+  draw();
+}
+
+function drawIljiMonth(box, chart, st, today, redraw) {
+  let m;
+  try {
+    m = J.monthOf(chart, st.y, st.m);
+  } catch (err) {
+    box.innerHTML = `<div class="sec"><div class="err">${esc(err.message)}</div></div>`;
+    return;
+  }
+  const byDate = Object.fromEntries(m.days.map((d) => [d.date, d]));
+  if (!byDate[st.sel]) st.sel = m.days.some((d) => d.date === today) ? today : m.days[0].date;
+  const dayNo = (d) => Number(d.date.slice(8));
+  const good = m.days.filter((d) => d.level === "좋음").map(dayNo);
+  const warn = m.days.filter((d) => d.level === "주의").map(dayNo);
+  const when = `${st.y}-${String(st.m).padStart(2, "0")}`;
+  const mode = when < today.slice(0, 7) ? "지난 달 · 돌아보기" : when === today.slice(0, 7) ? "이번 달" : "앞으로 올 달";
+
+  const segs = m.segs.map((g) => `
+    <div class="mseg">
+      <div class="h"><b>${g.ganzhi} ${g.ko}월</b><span>${esc(g.days[0].date.slice(5).replace("-", "/"))} – ${esc(g.days[g.days.length - 1].date.slice(5).replace("-", "/"))} · 절기 기준</span></div>
+      <p>${esc(I.MONTH_TEN[g.ten])}. 천간은 ${esc(g.ten)}, 지지는 ${esc(g.zhiTen)}이에요.</p>
+      ${g.relations.length ? `<div class="chips">${g.relations.map((r) => `<span class="chip ${S.HARMONY_TYPES.has(r.type) ? "hap" : "chung"}">${esc(r.where)} ${esc(r.what)}</span>`).join("")}</div>`
+        : `<p class="hint">이 달 월주는 내 원국과 뚜렷하게 맺거나 부딪히는 게 없어요.</p>`}
+    </div>`).join("");
+
+  const cells = [];
+  for (let i = 0; i < m.days[0].dow; i++) cells.push('<div class="cell empty"></div>');
+  for (const d of m.days) {
+    const cls = ["cell", `lv-${d.level}`, wxClass(d.element), d.date < today ? "past" : "", d.date === today ? "now" : ""].filter(Boolean).join(" ");
+    cells.push(`<button type="button" class="${cls}" data-d="${d.date}" aria-pressed="${d.date === st.sel}"
+      aria-label="${st.m}월 ${dayNo(d)}일 ${d.ko}일 ${d.level}"><span class="n">${dayNo(d)}</span><b>${d.ganzhi}</b><span class="t">${esc(d.ten)}</span></button>`);
+  }
+
+  box.innerHTML = `
+    <div class="sec">
+      <h2>${st.y}년 ${st.m}월 <small>${esc(mode)}</small></h2>
+      ${segs}
+      <div class="chips" style="margin-top:12px">
+        <span class="chip hap">좋음 ${m.count.좋음}일</span><span class="chip">보통 ${m.count.보통}일</span><span class="chip chung">주의 ${m.count.주의}일</span>
+      </div>
+      <p class="hint">좋은 날: ${good.join(" · ") || "없음"}<br>조심할 날: ${warn.join(" · ") || "없음"}</p>
+    </div>
+
+    <div class="sec">
+      <h2>달력 <small>칸을 누르면 그날 풀이가 아래에 나와요</small></h2>
+      <div class="cal dow">${["일", "월", "화", "수", "목", "금", "토"].map((w, i) => `<div class="${i === 0 ? "sun" : ""}">${w}</div>`).join("")}</div>
+      <div class="cal" id="cal">${cells.join("")}</div>
+      <div class="legend">
+        <span><i class="good"></i>좋은 흐름</span><span><i class="mid"></i>보통</span><span><i class="bad"></i>조심할 흐름</span><span><i class="td"></i>오늘</span>
+      </div>
+    </div>
+
+    <div class="sec" id="dsec"></div>
+
+    <details class="more" style="margin-top:20px"><summary>어떻게 셈했나요</summary><div>
+      <p class="hint" style="font-size:13.5px;line-height:1.7">${esc(J.METHOD)}</p>
+      <div class="note"><span class="ic">·</span><div>${esc(I.ILJI_FOOT)}</div></div>
+    </div></details>`;
+
+  const detail = () => {
+    const d = byDate[st.sel];
+    const far = d.date < today ? "이날 실제로 어땠는지 떠올리며 맞춰 보세요." : d.date === today ? "오늘이에요." : "계획을 세울 때 가볍게 참고해 보세요.";
+    $("#dsec", box).innerHTML = `
+      <h2>${esc(d.date.slice(5).replace("-", "월 "))}일 (${d.weekday}) <small>${d.date < today ? "돌아보기" : d.date === today ? "오늘" : "앞날"}</small></h2>
+      <div class="today">
+        <span class="big ${wxClass(d.element)}" style="color:var(--wxc)">${d.ganzhi}</span>
+        <span class="sub">${d.ko}일 · ${d.animal}날 · <b class="lv ${d.level}">${d.level}</b></span>
+      </div>
+      <div class="read" style="margin-top:12px">
+        <p class="big">${esc(d.ten)}의 날 — ${esc(I.DAY_TEN[d.ten])}</p>
+        <p>지지 기운은 ${esc(d.zhiTen)}이에요. ${esc(far)}</p>
+      </div>
+      ${d.tags.length ? `<div class="chips" style="margin-top:10px">${d.tags.map((x) => `<span class="chip ${x.k === "g" ? "hap" : x.k === "b" ? "chung" : ""}">${esc(x.t)}</span>`).join("")}</div>`
+        : `<p class="hint">이날은 내 원국과 뚜렷이 맺거나 부딪히는 게 없어요. 평범하게 흘러가는 날이에요.</p>`}
+      ${d.term ? `<div class="note warn"><span class="ic">⚠</span><div>이날 ${esc(d.term.kst.slice(11))}에 절기 <b>${esc(d.term.name)} ${d.term.hanja}</b>가 들어요. 그때부터 월주가 바뀌어요.</div></div>` : ""}
+      <p class="hint">월주 ${d.monthGz} ${d.monthKo}월${d.lunar ? ` · 음력 ${d.lunar.year}.${d.lunar.leap ? "윤" : ""}${String(d.lunar.month).padStart(2, "0")}.${String(d.lunar.day).padStart(2, "0")}` : ""}</p>`;
+  };
+  $("#cal", box).addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-d]");
+    if (!b) return;
+    st.sel = b.dataset.d;
+    box.querySelectorAll("#cal button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.d === st.sel)));
+    detail();
+    try { localStorage.setItem("meiro-ilji", JSON.stringify(st)); } catch {}
+  });
+  detail();
+}
+
 // ------------------------------------------------------------------ 길 찾기
 const ROUTES = [
   ["#/", "사주 한 장", viewChart],
   ["#/compat", "궁합", viewCompat],
   ["#/today", "오늘 · 띠별 운세", viewToday],
+  ["#/ilji", "일진 달력", viewIlji],
   ["#/calendar", "만세력 · 절기", viewCalendar],
 ];
 
