@@ -54,9 +54,10 @@ export function dayOf(n, ms) {
     score += (hap ? w : -w) * (r.where.includes("일주") ? 2 : 1);   // 나 자신의 자리는 두 배로 본다
     tags.push({ k: hap ? "g" : "b", t: `${strip(r.where, TAG)} ${r.what}` });
   }
-  if (n.tianyi.includes(z)) { score += 1; tags.push({ k: "g", t: "천을귀인이 드는 날" }); }
-  if (n.kong.includes(S.ZHI[z])) tags.push({ k: "n", t: "공망 — 기대보다 허전하게 지나갈 수 있어요" });
-  if (i === n.dayIndex) tags.push({ k: "n", t: "내 일주와 같은 날 — 나를 돌아보기 좋아요" });
+  const tianyi = n.tianyi.includes(z), kongmang = n.kong.includes(S.ZHI[z]), same = i === n.dayIndex;
+  if (tianyi) { score += 1; tags.push({ k: "g", t: "천을귀인이 드는 날" }); }
+  if (kongmang) tags.push({ k: "n", t: "공망 — 기대보다 허전하게 지나갈 수 있어요" });
+  if (same) tags.push({ k: "n", t: "내 일주와 같은 날 — 나를 돌아보기 좋아요" });
 
   return {
     date: t.date, ms, ganzhi: t.day, ko: t.dayKo, animal: t.animal,
@@ -65,6 +66,7 @@ export function dayOf(n, ms) {
     monthGz: t.month, monthKo: t.monthKo, term: t.termToday, lunar: t.lunar,
     weekday: S.weekdayKo(ms), dow: new Date(ms).getUTCDay(),
     score, level: score >= 1.5 ? "좋음" : score <= -2 ? "주의" : "보통", tags,
+    rel: rel.map((r) => ({ ...r, where: strip(r.where, TAG) })), tianyi, kongmang, same,
   };
 }
 

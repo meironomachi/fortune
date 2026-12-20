@@ -1,7 +1,7 @@
 // 만세력 — 화면. 주소의 # 뒤로 네 쪽을 오간다.
 import * as S from "./core.js?v=2";
-import * as I from "./interpret.js?v=2";
-import * as J from "./ilji.js?v=1";
+import * as I from "./interpret.js?v=3";
+import * as J from "./ilji.js?v=2";
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -332,6 +332,7 @@ function drawCompat(out, a, b) {
     out.innerHTML = `<div class="sec"><div class="err">${esc(err.message)}</div></div>`;
     return;
   }
+  const rc = I.readCompat(r);
   out.innerHTML = `
   <div class="sec">
     <h2>두 사람의 사주</h2>
@@ -347,7 +348,10 @@ function drawCompat(out, a, b) {
   </div>
   <div class="sec">
     <h2>풀이</h2>
-    <div class="read"><p>${esc(I.readCompat(r))}</p></div>
+    <div class="read">
+      <p class="big">${esc(abKo(rc.line))}</p>
+      ${rc.sections.map((x) => `<h3>${esc(x.h)}</h3>${x.body.map((t) => `<p>${esc(abKo(t))}</p>`).join("")}`).join("")}
+    </div>
     <div class="note"><span class="ic">·</span><div>궁합은 두 사람이 어디서 잘 맞고 어디서 엇갈리기 쉬운지 보는 참고예요. 사람의 관계는 사주보다 서로 들이는 노력이 훨씬 커요.</div></div>
     ${[["가", r.a], ["나", r.b]].map(([t, c]) => c.warnings.filter((w) => S.warnLevel(w) === "warn")
       .map((w) => `<div class="note warn"><span class="ic">⚠</span><div><b>${t}:</b> ${esc(S.warnText(w))}</div></div>`).join("")).join("")}
@@ -386,6 +390,20 @@ function viewToday(root) {
 function drawToday(box) {
   const t = S.todayPillars(S.kstToday());
   const lun = t.lunar;
+  const me = read().me || {};
+  let mine = "";
+  if (me.date) {
+    try {
+      const chart = S.buildChart(S.resolveInput(me), me.gender);
+      const d = J.dayOf(J.natalOf(chart), S.kstToday());
+      mine = `<div class="read" style="margin-top:14px">
+        <h3>내 사주로 보면 — <span class="lv ${d.level}">${d.level}</span></h3>
+        ${I.readIljiDay(d).map((x) => `<p>${esc(x)}</p>`).join("")}
+      </div>
+      ${d.tags.length ? `<div class="chips" style="margin-top:4px">${d.tags.map((x) => `<span class="chip ${x.k === "g" ? "hap" : x.k === "b" ? "chung" : ""}">${esc(x.t)}</span>`).join("")}</div>` : ""}
+      <p class="hint" style="margin-top:10px">한 달치를 펼쳐 보려면 <a href="#/ilji">일진 달력</a>으로 가세요.</p>`;
+    } catch { mine = ""; }
+  }
   box.innerHTML = `
     <div class="today">
       <span class="big">${t.day}</span>
@@ -393,7 +411,7 @@ function drawToday(box) {
     </div>
     <p class="hint" style="margin-top:10px">${esc(t.date)} (${S.weekdayKo(S.kstToday())}) · ${t.month} ${t.monthKo}월 · ${t.year} ${t.yearKo}년${lun ? ` · 음력 ${lun.year}.${lun.leap ? "윤" : ""}${String(lun.month).padStart(2, "0")}.${String(lun.day).padStart(2, "0")}` : ""}</p>
     ${t.termToday ? `<div class="note warn"><span class="ic">⚠</span><div>오늘 ${esc(t.termToday.kst.slice(11))}에 절기 <b>${esc(t.termToday.name)} ${t.termToday.hanja}</b>가 들어요. 그때부터 월주${t.termToday.name === "입춘" ? "와 해(띠)" : ""}가 바뀌어요.</div></div>` : ""}
-    <p class="hint">일진은 그날의 간지예요. 사주와 맞춰 보려면 <a href="#/">사주 한 장</a>에서 내 사주를 먼저 뽑아 보세요.</p>`;
+    ${mine || '<p class="hint">일진은 그날의 간지예요. 내 사주와 맞대어 보려면 <a href="#/">사주 한 장</a>에서 생년월일을 먼저 넣어 주세요. 넣고 나면 이 자리에 오늘 풀이가 같이 나와요.</p>'}`;
 }
 
 function drawDdi(box, year, birth) {
@@ -599,9 +617,8 @@ function drawIljiMonth(box, chart, st, today, redraw) {
   const segs = m.segs.map((g) => `
     <div class="mseg">
       <div class="h"><b>${g.ganzhi} ${g.ko}월</b><span>${esc(g.days[0].date.slice(5).replace("-", "/"))} – ${esc(g.days[g.days.length - 1].date.slice(5).replace("-", "/"))} · 절기 기준</span></div>
-      <p>${esc(I.MONTH_TEN[g.ten])}. 천간은 ${esc(g.ten)}, 지지는 ${esc(g.zhiTen)}이에요.</p>
-      ${g.relations.length ? `<div class="chips">${g.relations.map((r) => `<span class="chip ${S.HARMONY_TYPES.has(r.type) ? "hap" : "chung"}">${esc(r.where)} ${esc(r.what)}</span>`).join("")}</div>`
-        : `<p class="hint">이 달 월주는 내 원국과 뚜렷하게 맺거나 부딪히는 게 없어요.</p>`}
+      <div class="read">${I.readIljiMonth(g).map((t) => `<p>${esc(t)}</p>`).join("")}</div>
+      ${g.relations.length ? `<div class="chips" style="margin-top:8px">${g.relations.map((r) => `<span class="chip ${S.HARMONY_TYPES.has(r.type) ? "hap" : "chung"}">${esc(r.where)} ${esc(r.what)}</span>`).join("")}</div>` : ""}
     </div>`).join("");
 
   const cells = [];
@@ -640,7 +657,9 @@ function drawIljiMonth(box, chart, st, today, redraw) {
 
   const detail = () => {
     const d = byDate[st.sel];
-    const far = d.date < today ? "이날 실제로 어땠는지 떠올리며 맞춰 보세요." : d.date === today ? "오늘이에요." : "계획을 세울 때 가볍게 참고해 보세요.";
+    const far = d.date < today ? "지난 날이에요. 그날 실제로 어땠는지 떠올리며 맞춰 보세요 — 맞는 날도 있고 아닌 날도 있어요."
+      : d.date === today ? "오늘이에요. 위의 합·충을 보고 오늘 할 일의 순서를 정해 보세요."
+      : "아직 오지 않은 날이에요. 일정을 짤 때 곁눈질하는 정도로만 쓰세요.";
     $("#dsec", box).innerHTML = `
       <h2>${esc(d.date.slice(5).replace("-", "월 "))}일 (${d.weekday}) <small>${d.date < today ? "돌아보기" : d.date === today ? "오늘" : "앞날"}</small></h2>
       <div class="today">
@@ -648,11 +667,10 @@ function drawIljiMonth(box, chart, st, today, redraw) {
         <span class="sub">${d.ko}일 · ${d.animal}날 · <b class="lv ${d.level}">${d.level}</b></span>
       </div>
       <div class="read" style="margin-top:12px">
-        <p class="big">${esc(d.ten)}의 날 — ${esc(I.DAY_TEN[d.ten])}</p>
-        <p>지지 기운은 ${esc(d.zhiTen)}이에요. ${esc(far)}</p>
+        ${I.readIljiDay(d).map((t, i) => `<p${i === 0 ? ' class="big"' : ""}>${esc(t)}</p>`).join("")}
+        <p>${esc(far)}</p>
       </div>
-      ${d.tags.length ? `<div class="chips" style="margin-top:10px">${d.tags.map((x) => `<span class="chip ${x.k === "g" ? "hap" : x.k === "b" ? "chung" : ""}">${esc(x.t)}</span>`).join("")}</div>`
-        : `<p class="hint">이날은 내 원국과 뚜렷이 맺거나 부딪히는 게 없어요. 평범하게 흘러가는 날이에요.</p>`}
+      ${d.tags.length ? `<div class="chips" style="margin-top:10px">${d.tags.map((x) => `<span class="chip ${x.k === "g" ? "hap" : x.k === "b" ? "chung" : ""}">${esc(x.t)}</span>`).join("")}</div>` : ""}
       ${d.term ? `<div class="note warn"><span class="ic">⚠</span><div>이날 ${esc(d.term.kst.slice(11))}에 절기 <b>${esc(d.term.name)} ${d.term.hanja}</b>가 들어요. 그때부터 월주가 바뀌어요.</div></div>` : ""}
       <p class="hint">월주 ${d.monthGz} ${d.monthKo}월${d.lunar ? ` · 음력 ${d.lunar.year}.${d.lunar.leap ? "윤" : ""}${String(d.lunar.month).padStart(2, "0")}.${String(d.lunar.day).padStart(2, "0")}` : ""}</p>`;
   };

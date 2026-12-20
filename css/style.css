@@ -129,6 +129,9 @@ table.pil td.me{outline:2px solid var(--accent);outline-offset:-2px}
 
 /* ---------- 풀이 글 ---------- */
 .read p{margin:0 0 10px}
+.read h3{font-size:14px;letter-spacing:.01em;color:var(--mute);margin:20px 0 7px;
+  padding-bottom:5px;border-bottom:1px solid var(--line)}
+.read h3:first-child{margin-top:0}
 .read p:last-child{margin-bottom:0}
 .read .big{font-size:17px;font-weight:700;letter-spacing:-.02em}
 .tip{margin-top:12px;padding:12px 14px;background:var(--soft);border-radius:10px;font-size:14.5px;font-weight:600}
