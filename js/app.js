@@ -91,7 +91,7 @@ function advFields(p = "", v = {}) {
           </select>
         </div>
       </div>
-      <p class="hint">만세력 앱마다 결과가 다른 이유는 거의 이 두 가지예요. 서머타임(1948~1960, 1987~1988)과 옛 한국표준시(UTC+8:30)는 늘 저절로 반영돼요.</p>
+      <p class="hint">서머타임(1948~1960, 1987~1988)과 옛 한국표준시(UTC+8:30)는 늘 저절로 반영돼요.</p>
     </div>
   </details>`;
 }
@@ -180,7 +180,6 @@ function viewChart(root) {
     <div class="wrap">
       <div class="card">
         <h2>사주 한 장</h2>
-        <p>생년월일시를 넣으면 네 기둥과 오행·십신·대운·세운을 뽑고, 풀이를 적어 드려요.</p>
         <form class="ask" id="f" style="margin-top:16px">
           ${askFields("", v)}
           ${advFields("", v)}
@@ -277,7 +276,6 @@ function viewCompat(root) {
     <div class="wrap">
       <div class="card">
         <h2>궁합</h2>
-        <p>두 사람의 사주를 나란히 놓고 일간 관계, 일주(배우자 자리)의 합·충, 서로 채워 주는 오행을 봐요. <b>궁합 점수는 지어내지 않아요</b> — 실제로 맺는 합과 부딪힘의 수만 세요.</p>
         <form class="ask" id="f" style="margin-top:16px">
           <div class="two">
             <div><p class="who">가 (첫 번째 사람)</p><div class="ask" style="margin-top:8px">${askFields("a", v.a || {})}</div></div>
@@ -400,8 +398,7 @@ function drawToday(box) {
         <h3>내 사주로 보면 — <span class="lv ${d.level}">${d.level}</span></h3>
         ${I.readIljiDay(d).map((x) => `<p>${esc(x)}</p>`).join("")}
       </div>
-      ${d.tags.length ? `<div class="chips" style="margin-top:4px">${d.tags.map((x) => `<span class="chip ${x.k === "g" ? "hap" : x.k === "b" ? "chung" : ""}">${esc(x.t)}</span>`).join("")}</div>` : ""}
-      <p class="hint" style="margin-top:10px">한 달치를 펼쳐 보려면 <a href="#/ilji">일진 달력</a>으로 가세요.</p>`;
+      ${d.tags.length ? `<div class="chips" style="margin-top:4px">${d.tags.map((x) => `<span class="chip ${x.k === "g" ? "hap" : x.k === "b" ? "chung" : ""}">${esc(x.t)}</span>`).join("")}</div>` : ""} `;
     } catch { mine = ""; }
   }
   box.innerHTML = `
@@ -411,7 +408,7 @@ function drawToday(box) {
     </div>
     <p class="hint" style="margin-top:10px">${esc(t.date)} (${S.weekdayKo(S.kstToday())}) · ${t.month} ${t.monthKo}월 · ${t.year} ${t.yearKo}년${lun ? ` · 음력 ${lun.year}.${lun.leap ? "윤" : ""}${String(lun.month).padStart(2, "0")}.${String(lun.day).padStart(2, "0")}` : ""}</p>
     ${t.termToday ? `<div class="note warn"><span class="ic">⚠</span><div>오늘 ${esc(t.termToday.kst.slice(11))}에 절기 <b>${esc(t.termToday.name)} ${t.termToday.hanja}</b>가 들어요. 그때부터 월주${t.termToday.name === "입춘" ? "와 해(띠)" : ""}가 바뀌어요.</div></div>` : ""}
-    ${mine || '<p class="hint">일진은 그날의 간지예요. 내 사주와 맞대어 보려면 <a href="#/">사주 한 장</a>에서 생년월일을 먼저 넣어 주세요. 넣고 나면 이 자리에 오늘 풀이가 같이 나와요.</p>'}`;
+    ${mine || '<p class="hint"><a href="#/">사주 한 장</a>에서 생년월일을 넣으면 오늘 풀이가 나와요.</p>'}`;
 }
 
 function drawDdi(box, year, birth) {
@@ -526,7 +523,6 @@ function viewIlji(root) {
     <div class="wrap">
       <div class="card">
         <h2>일진 달력</h2>
-        <p>내 사주 네 기둥과 그날 간지를 맞대어, 한 달을 하루씩 펼쳐 봐요. 지난 날은 돌아보고 앞날은 가볍게 참고하는 용도예요.</p>
         <form class="ask" id="f" style="margin-top:16px">
           ${askFields("", v)}
           ${advFields("", v)}
@@ -559,9 +555,9 @@ function drawIlji(out, q, st, today) {
   const yearOpts = Array.from({ length: 13 }, (_, i) => THIS_YEAR - 6 + i);
   out.innerHTML = `
     <div class="sec">
-      <h2>원국 <small>이 네 기둥과 맞대어 봐요</small></h2>
+      <h2>원국</h2>
       <div class="chips">${chart.pillars.filter(Boolean).map((p) => `<span class="chip${p.label === "일주" ? " on" : ""}">${p.label} ${p.ganzhi}</span>`).join("")}</div>
-      <p class="hint">일간은 ${chart.dayMaster.hanja}${chart.dayMaster.ko}(${chart.dayMaster.elementKo}) · 공망은 ${chart.kongmang.join("")}이에요. 다른 사주로 보려면 위 칸을 고치고 다시 누르세요.</p>
+      <p class="hint">일간은 ${chart.dayMaster.hanja}${chart.dayMaster.ko}(${chart.dayMaster.elementKo}) · 공망은 ${chart.kongmang.join("")}이에요.</p>
     </div>
 
     <div class="sec">
@@ -640,7 +636,7 @@ function drawIljiMonth(box, chart, st, today, redraw) {
     </div>
 
     <div class="sec">
-      <h2>달력 <small>칸을 누르면 그날 풀이가 아래에 나와요</small></h2>
+      <h2>달력</h2>
       <div class="cal dow">${["일", "월", "화", "수", "목", "금", "토"].map((w, i) => `<div class="${i === 0 ? "sun" : ""}">${w}</div>`).join("")}</div>
       <div class="cal" id="cal">${cells.join("")}</div>
       <div class="legend">
